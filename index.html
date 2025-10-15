@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Ruleta Trivia - Multijugador (Tesis)</title>
+<style>
+  /* Reset y layout general */
+  * { box-sizing: border-box; margin:0; padding:0; }
+  html,body { height:100%; font-family: "Poppins", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial; background: radial-gradient(circle at 20% 10%, #071025 0%, #0f172a 40%, #08102a 100%); color:#E6EEF8; display:flex; align-items:center; justify-content:center; padding:20px; }
+  
+  /* Contenedor central */
+  .card {
+    width: 920px; max-width: 100%; height: 640px; max-height: 100%;
+    background: linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0.02));
+    border-radius: 16px;
+    padding: 22px;
+    box-shadow: 0 10px 40px rgba(2,6,23,0.7);
+    display: grid;
+    grid-template-columns: 420px 1fr;
+    gap: 20px;
+    align-items: center;
+    transition: all 0.3s ease;
+  }
+  .card.single-column { display:flex; flex-direction: column; align-items:center; justify-content:center; }
+
+  /* HEADER */
+  .header { grid-column: 1 / -1; display:flex; justify-content:space-between; align-items:center; gap:12px; }
+  .title { display:flex; flex-direction:column; margin-top: 70px; }
+  h1{ font-size:20px; color:#7EE3FF; margin:0 0 4px 0; text-shadow:0 2px 18px rgba(56,189,248,0.08);}
+  .subtitle { font-size:13px; color:#BFD9EA; margin:0; opacity:0.9; }
+
+  /* Columnas */
+  .left { display:flex; flex-direction:column; justify-content:center; align-items:center; height:100%; text-align:center; padding-top:20px; width:100%; }
+  .right { display:flex; flex-direction:column; gap:8px; height:auto; justify-content:flex-start; align-items:stretch; }
+
+  /* Panel de inicio */
+  #inicio {
+    width: 100%; max-width: 360px;
+    background: rgba(255,255,255,0.02); border-radius: 12px; padding:16px;
+    display:flex; flex-direction:column; gap:10px; box-shadow: inset 0 1px 0 rgba(255,255,255,0.02); align-items:center; margin-top:-70px;
+  }
+  #inicio h2 { margin:0; color: #AEE9FF; font-size:16px; text-align:center; }
+  .inputs { display:flex; flex-direction:column; gap:8px; margin-top:6px; width:100%; }
+  .inputs input { padding:10px 12px; border-radius:10px; border:1px solid rgba(255,255,255,0.04); background:rgba(255,255,255,0.01); color:#E6EEF8; font-size:14px; outline:none; text-align:center; width:100%; }
+
+  /* Botones */
+  .btn { margin-top:8px; display:inline-block; background:linear-gradient(180deg,#38bdf8,#0ea5e9); color:#04202a; border-radius:10px; padding:10px 14px; border:none; cursor:pointer; font-weight:700; box-shadow:0 6px 18px rgba(14,165,233,0.18); }
+  .btn:disabled { opacity:0.55; cursor:not-allowed; transform:none; }
+  #spinBtn { width:140px; height:44px; padding:0; font-size:16px; font-weight:700; }
+
+  /* RUEDA PROFESIONAL */
+  .wheel-holder { width: 320px; height: 320px; position:relative; display:flex; align-items:center; justify-content:center; margin:0 auto; }
+  .ruleta {
+    width:100%; height:100%; border-radius:50%; border:10px solid rgba(56,189,248,0.16);
+    background: conic-gradient(
+      #2563eb 0deg 60deg,
+      #9333ea 60deg 120deg,
+      #dc2626 120deg 180deg,
+      #facc15 180deg 240deg,
+      #16a34a 240deg 300deg,
+      #06b6d4 300deg 360deg
+    );
+    box-shadow: 0 14px 40px rgba(6,11,30,0.6), inset 0 0 60px rgba(255,255,255,0.02);
+    position: relative;
+    display:flex; align-items:center; justify-content:center;
+    transition: transform 4s cubic-bezier(.2,.9,.2,1);
+  }
+  .icons-wrapper { position:absolute; width:100%; height:100%; top:0; left:0; }
+
+  .icon { position:absolute; width:60px; height:60px; display:flex; align-items:center; justify-content:center; transform-origin:center -110px; }
+  .icon span { width:54px; height:54px; border-radius:12px; background: rgba(0,0,0,0.08); display:flex; align-items:center; justify-content:center; font-size:28px; color:#fff; box-shadow:0 6px 16px rgba(2,6,23,0.6); }
+
+  /* Distribución de 6 iconos (60°) */
+  .icon.i0{ transform: rotate(0deg); }
+  .icon.i1{ transform: rotate(60deg); }
+  .icon.i2{ transform: rotate(120deg); }
+  .icon.i3{ transform: rotate(180deg); }
+  .icon.i4{ transform: rotate(240deg); }
+  .icon.i5{ transform: rotate(300deg); }
+
+  .pointer { position:absolute; top:6px; left:calc(50% - 16px); width:0; height:0; border-left:16px solid transparent; border-right:16px solid transparent; border-bottom:28px solid #ff6b6b; filter: drop-shadow(0 6px 10px rgba(0,0,0,0.5)); z-index:30; }
+
+  /* Pregunta area */
+  .qa { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; }
+  .question-box{ width:320px; max-width:100%; background: rgba(255,255,255,0.02); border-radius:12px; padding:14px; text-align:center; }
+  .question-box h3 { font-size:18px; margin:0 0 8px 0; color:#E6FFF8; }
+  .options { display:flex; flex-direction:column; gap:8px; margin-top:8px; }
+  .option { background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01)); border:1px solid rgba(62,182,255,0.07); padding:10px; border-radius:10px; cursor:pointer; display:flex; align-items:center; justify-content:center; font-weight:600; color:#E6EEF8; transition: transform .12s ease, background .15s ease; }
+  .option:hover { transform: translateY(-4px); background: rgba(62,182,255,0.08); }
+
+  /* Jugador activo card */
+  .player-card { background: rgba(255,255,255,0.02); padding:12px; border-radius:12px; display:flex; align-items:center; gap:12px; transition: all 0.3s ease; color:#E6EEF8; }
+  .player-card.active { background:#fff; color:#0f172a; }
+  .player-card.active .avatar { background:#0f172a; color:#fff; }
+  .player-card.active .hearts { color:#ef4444; }
+
+  .avatar { width:56px; height:56px; border-radius:12px; background: linear-gradient(180deg,#1f2937,#0b1320); display:flex; align-items:center; justify-content:center; font-size:20px; color:#9EEAFF; box-shadow: 0 6px 20px rgba(2,6,23,0.5); }
+  .player-info { flex:1; text-align:left; }
+  .player-info h3 { margin:0; font-size:16px; }
+  .player-info p { margin:4px 0 0 0; font-size:13px; }
+  .hearts { font-size:20px; color:#FF6B6B; }
+
+  /* Modales */
+  .modal { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; background: rgba(3,7,18,0.6); z-index:200; visibility:hidden; opacity:0; transition:opacity .18s ease, visibility .18s; }
+  .modal.show{ visibility:visible; opacity:1; }
+  .modal-card { width:300px; border-radius:12px; padding:18px; text-align:center; background:#0f172a; border: 3px solid rgba(255,255,255,0.03); }
+  .modal-card.correct { border-color: #16a34a; box-shadow: 0 20px 40px rgba(16,185,129,0.06); }
+  .modal-card.wrong { border-color: #ef4444; box-shadow: 0 20px 40px rgba(239,68,68,0.06); }
+  .modal-card h2{ margin:0 0 6px 0; font-size:18px; }
+  .modal-card p{ margin:0; color:#BFD9EA; font-size:14px; }
+
+  /* Ranking / Fin de partida */
+  #rankingModal .modal-card { background:#0f172a; border:3px solid rgba(255,255,255,0.03); }
+  #rankingList { color:#E6EEF8; font-size:14px; }
+</style>
+</head>
+<body>
+
+<div class="card single-column" role="application" aria-label="Ruleta Trivia">
+  <div class="header">
+    <div class="title">
+      <h1>Ruleta Trivia — Multijugador</h1>
+      <p class="subtitle">Hasta 4 jugadores • Preguntas con 4 opciones • Turnos automáticos</p>
+    </div>
+  </div>
+
+  <div class="left">
+    <div id="inicio">
+      <h2>Ingresar jugadores (1 a 4)</h2>
+      <div class="inputs" aria-label="campo jugadores">
+        <input id="p1" placeholder="Jugador 1 (obligatorio)">
+        <input id="p2" placeholder="Jugador 2 (opcional)">
+        <input id="p3" placeholder="Jugador 3 (opcional)">
+        <input id="p4" placeholder="Jugador 4 (opcional)">
+      </div>
+      <div style="display:flex; justify-content:center; gap:8px; margin-top:6px;">
+        <button id="startBtn" class="btn" title="Comenzar partida">Comenzar</button>
+      </div>
+    </div>
+
+    <div id="wheelZone" style="display:none; flex-direction: column; align-items: center;">
+      <div class="wheel-holder">
+        <div class="pointer"></div>
+        <div class="ruleta" id="wheel">
+          <div class="icons-wrapper">
+            <!-- Icons removed: ruleta mostrará sólo los colores/sectores -->
+          </div>
+        </div>
+      </div>
+      <button id="spinBtn" class="btn">Girar</button>
+    </div>
+
+    <div id="qaZone" class="qa" style="display:none;">
+      <div class="question-box">
+        <h3 id="questionText">Pregunta aquí</h3>
+        <div class="options">
+          <div class="option">Opción A</div>
+          <div class="option">Opción B</div>
+          <div class="option">Opción C</div>
+          <div class="option">Opción D</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="right"></div>
+
+  <!-- MODALES -->
+  <div class="modal" id="modalCorrect">
+    <div class="modal-card correct">
+      <h2>¡Correcto!</h2>
+      <p>Punto sumado al jugador.</p>
+      <p id="countdown">5</p>
+    </div>
+  </div>
+  <div class="modal" id="modalWrong">
+    <div class="modal-card wrong">
+      <h2>Incorrecto</h2>
+      <p>La respuesta era otra.</p>
+      <p id="countdownWrong">5</p>
+    </div>
+  </div>
+
+  <!-- RANKING / FIN DE PARTIDA -->
+  <div class="modal" id="rankingModal" aria-hidden="true">
+    <div class="modal-card" style="max-width:420px;">
+      <h2>Ranking</h2>
+      <div id="rankingList" style="text-align:left; margin:12px 0;"></div>
+      <div style="display:flex; gap:8px; justify-content:center; margin-top:12px;">
+        <button id="rankingRestart" class="btn">Volver a jugar</button>
+        <button id="rankingBack" class="btn" style="background:linear-gradient(180deg,#94a3b8,#64748b); color:#fff;">Volver al inicio</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded',()=>{
+  const startBtn = document.getElementById('startBtn');
+  const wheelZone = document.getElementById('wheelZone');
+  const spinBtn = document.getElementById('spinBtn');
+  const qaZone = document.getElementById('qaZone');
+  const card = document.querySelector('.card');
+  const rightCol = document.querySelector('.right');
+  const inicio = document.getElementById('inicio');
+  const wheel = document.getElementById('wheel');
+
+  // Modales
+  const modalCorrect = document.getElementById('modalCorrect');
+  const modalWrong = document.getElementById('modalWrong');
+  const rankingModal = document.getElementById('rankingModal');
+  const rankingList = document.getElementById('rankingList');
+  const rankingRestart = document.getElementById('rankingRestart');
+  const rankingBack = document.getElementById('rankingBack');
+
+  // Preguntas por categoría (6 categorías: 0..5)
+  // El orden MUST coincidir con el conic-gradient CSS:
+  // 0: azul, 1: morado, 2: rojo, 3: amarillo, 4: verde, 5: cyan
+  const QUESTIONS = [
+    [ // 0 - Música (azul)
+      {q:"¿Quién compuso la Quinta Sinfonía?", options:["Mozart","Beethoven","Bach","Chopin"], answer:1},
+      {q:"¿Qué instrumento tiene 6 cuerdas típicamente?", options:["Violín","Piano","Guitarra","Flauta"], answer:2},
+      {q:"¿Quién cantó 'Like a Rolling Stone'?", options:["Bob Dylan","Elvis","Sting","Bruce Springsteen"], answer:0},
+      {q:"¿Qué género es asociado a Beethoven?", options:["Barroco","Clásica","Romántica","Jazz"], answer:1},
+      {q:"¿Qué país es cuna del tango?", options:["España","Argentina","México","Chile"], answer:1},
+      {q:"Instrumento de viento con llaves y boquilla de metal:", options:["Violín","Saxofón","Piano","Guitarra"], answer:1}
+    ],
+    [ // 1 - Cine (morado)
+      {q:"¿Quién dirigió 'E.T.'?", options:["Spielberg","Scorsese","Tarantino","Nolan"], answer:0},
+      {q:"¿En qué año se estrenó 'Titanic'?", options:["1995","1997","1999","2001"], answer:1},
+      {q:"¿Qué película ganó Mejor Película en los Oscar 1994?", options:["Pulp Fiction","Forrest Gump","La lista de Schindler","Braveheart"], answer:1},
+      {q:"Director de 'Inception' (Origen):", options:["Kubrick","Spielberg","Nolan","Fincher"], answer:2},
+      {q:"Actor que interpretó a Jack Sparrow:", options:["Johnny Depp","Orlando Bloom","Tom Cruise","Brad Pitt"], answer:0},
+      {q:"Frase famosa de 'El Padrino':", options:["I'll be back","I'm gonna make him an offer he can't refuse","May the force be with you","Here's looking at you"], answer:1}
+    ],
+    [ // 2 - Deportes (rojo)  <-- ahora en el índice correcto para rojo
+      {q:"¿Cuántos jugadores por equipo en fútbol 11?", options:["9","10","11","12"], answer:2},
+      {q:"¿Qué país ganó el Mundial 2018?", options:["Brasil","Francia","Alemania","España"], answer:1},
+      {q:"Deporte en el que se usa un aro y balón (NBA):", options:["Tenis","Baloncesto","Golf","Boxeo"], answer:1},
+      {q:"Cantidad de sets en un Grand Slam masculino (tenis):", options:["3","5","1","7"], answer:1},
+      {q:"¿Cuántos minutos dura un partido de fútbol profesional (sin tiempo extra)?", options:["60","90","120","45"], answer:1},
+      {q:"Evento deportivo mundial que sucede cada 4 años:", options:["Mundial de Fútbol","Liga de Campeones","Copa Davis","Super Bowl"], answer:0}
+    ],
+    [ // 3 - Videojuegos (amarillo)
+      {q:"¿Cuál es la compañía creadora de Mario?", options:["Sony","Microsoft","Nintendo","Sega"], answer:2},
+      {q:"¿Qué juego popular usa construcción con bloques?", options:["Fortnite","Minecraft","DOTA","LoL"], answer:1},
+      {q:"Franquicia con el personaje 'Master Chief':", options:["Halo","Gears","Doom","Metroid"], answer:0},
+      {q:"Juego de disparos en primera persona famoso por su modo 'campaign':", options:["Tetris","Doom","Pong","Minesweeper"], answer:1},
+      {q:"Plataforma creada por Nintendo:", options:["PlayStation","Xbox","Game Boy","Steam"], answer:2},
+      {q:"Género de 'Civilization':", options:["RPG","Estrategia por turnos","MOBA","Simulación de conducción"], answer:1}
+    ],
+    [ // 4 - Geografía (verde)
+      {q:"¿Capital de Francia?", options:["Berlín","Roma","París","Londres"], answer:2},
+      {q:"¿El Amazonas pasa por?", options:["Argentina","Brasil","Perú","Chile"], answer:2},
+      {q:"Continente donde está Egipto:", options:["Asia","Europa","África","Oceanía"], answer:2},
+      {q:"País con mayor superficie:", options:["China","Estados Unidos","Rusia","Canadá"], answer:2},
+      {q:"Océano más grande del planeta:", options:["Atlántico","Índico","Pacífico","Ártico"], answer:2},
+      {q:"Capital de Argentina:", options:["Santiago","Buenos Aires","Montevideo","Lima"], answer:1}
+    ],
+        [ // 5 - Literatura (cyan)
+      {q:"Autor de 'Cien años de soledad'?", options:["Pérez","García Márquez","Allende","Flaubert"], answer:1},
+      {q:"¿Qué novela escribió George Orwell?", options:["1984","Fahrenheit 451","El señor de los anillos","Crimen y castigo"], answer:0},
+      {q:"Autor de 'Don Quijote'?", options:["Miguel de Cervantes","Lope de Vega","Pablo Neruda","Federico García Lorca"], answer:0},
+      {q:"¿Quién escribió 'Romeo y Julieta'?", options:["Shakespeare","Dante","Goethe","Molière"], answer:0},
+      {q:"Novela distópica sobre quemar libros:", options:["1984","Fahrenheit 451","Un mundo feliz","El proceso"], answer:1},
+      {q:"Obra de Márquez que mezcla realismo y fantasía:", options:["El otoño del patriarca","Cien años de soledad","La casa de los espíritus","Pedro Páramo"], answer:1}
+    ]
+  ];
+
+  // estado del juego
+  let players = [];
+  let currentPlayer = 0;
+  let spinning = false;
+  let currentQuestion = null;
+  // control de rotación acumulada para garantizar siempre 8 vueltas hacia adelante
+  let currentRotation = 0;
+
+  // ocultar la columna derecha al inicio
+  rightCol.style.display = 'none';
+  qaZone.style.display = 'none';
+
+  rankingRestart.addEventListener('click', ()=>{ // reiniciar partida manteniendo nombres
+    rankingModal.classList.remove('show');
+    // reset scores/vidas y UI
+    players.forEach(p=>{ p.score = 0; p.lives = 3; });
+    updateAllPlayersUI();
+    setActivePlayer(0);
+    card.classList.remove('single-column');
+    rightCol.style.display = 'flex';
+    inicio.style.display = 'none';
+    wheelZone.style.display = 'flex';
+    spinBtn.disabled = false;
+    spinning = false;
+  });
+
+  rankingBack.addEventListener('click', ()=>{ // volver al inicio
+    rankingModal.classList.remove('show');
+    goToStart();
+  });
+
+  function updateAllPlayersUI(){
+    for(let i=0;i<players.length;i++) updatePlayerUI(i);
+  }
+
+  function goToStart(){
+    // limpiar y mostrar inicio
+    inicio.style.display = 'block';
+    wheelZone.style.display = 'none';
+    qaZone.style.display = 'none';
+    spinBtn.style.display = 'none';
+    rightCol.style.display = 'none';
+    card.classList.add('single-column');
+    // reset inputs if desired
+    for(let i=1;i<=4;i++) document.getElementById('p'+i).value = '';
+    players = [];
+    currentPlayer = 0;
+    spinning = false;
+  }
+
+  function isGameOver(){
+    if(players.length===0) return false;
+    const alive = players.filter(p=>p.lives>0);
+    if(players.length===1){
+      // modo individual: si se quedó sin vidas -> game over
+      return alive.length===0;
+    } else {
+      // multijugador: si queda 0 o 1 jugadores vivos -> terminar
+      return alive.length <= 1;
+    }
+  }
+
+  function showRanking(){
+    // construir ranking ordenado por puntaje desc
+    const copy = players.slice().sort((a,b)=>b.score - a.score);
+    rankingList.innerHTML = copy.map((p,idx)=>`<div style="padding:6px 0;border-bottom:1px solid rgba(255,255,255,0.03)"><strong>${idx+1}. ${p.name}</strong> — Puntos: ${p.score} — Vidas: ${p.lives}</div>`).join('');
+    rankingModal.classList.add('show');
+    // ocultar UI de juego
+    wheelZone.style.display = 'none';
+    qaZone.style.display = 'none';
+    spinBtn.disabled = true;
+  }
+
+  startBtn.addEventListener('click',()=>{
+    players = [];
+    for(let i=1;i<=4;i++){
+      const val = document.getElementById('p'+i).value.trim();
+      if(val) players.push({name:val, score:0, lives:3});
+    }
+    if(players.length<1){ alert('Ingresa al menos 1 jugador'); return; }
+
+    // UI inicial tras comenzar
+    inicio.style.display='none';
+    wheelZone.style.display='flex';
+    qaZone.style.display='none';
+    spinBtn.style.display='inline-block';
+    rightCol.style.display='flex';
+    card.classList.remove('single-column');
+
+    // Crear player cards (incluye marcador y vidas)
+    rightCol.innerHTML = '';
+    players.forEach((p, idx)=>{
+      const cardDiv = document.createElement('div');
+      cardDiv.className='player-card';
+      cardDiv.innerHTML = `<div class="avatar">${p.name[0].toUpperCase()}</div>
+        <div class="player-info">
+          <h3>${p.name}</h3>
+          <p class="score">Puntos: 0</p>
+        </div>
+        <div class="hearts" data-idx="${idx}">${'❤'.repeat(p.lives)}</div>`;
+      rightCol.appendChild(cardDiv);
+    });
+    setActivePlayer(0);
+  });
+
+  function setActivePlayer(idx){
+    currentPlayer=idx;
+    rightCol.querySelectorAll('.player-card').forEach((card,i)=>{
+      card.classList.toggle('active', i===idx);
+    });
+  }
+
+  // calcular sector (0..5) basado en el ángulo final (deg)
+  function sectorFromDeg(deg){
+    // normalizar
+    const angle = (deg % 360 + 360) % 360;
+    // conic-gradient comienza en 0deg apuntando a la derecha (3 o'clock).
+    // Nuestro puntero está en el tope (12 o'clock) => offset de -90deg (o +270).
+    // Calculamos el ángulo de la rueda que queda bajo el puntero y dividimos en 6 sectores de 60°
+    const pointerAngle = (270 - angle + 360) % 360;
+    const sector = Math.floor(pointerAngle / 60) % 6;
+    return sector;
+  }
+  
+  // Mostrar pregunta de la categoría (reemplaza la ruleta)
+  function showQuestionForCategory(catIdx){
+    // seleccionar pregunta aleatoria del pool de la categoría
+    const pool = QUESTIONS[catIdx] || [];
+    if(pool.length===0){ alert('No hay preguntas para esta categoría'); resetAfterAnswer(); return; }
+    currentQuestion = pool[Math.floor(Math.random()*pool.length)];
+
+    // construir UI de pregunta (reemplaza qaZone contenidos)
+    qaZone.innerHTML = `<div class="question-box">
+        <h3 id="questionText">${currentQuestion.q}</h3>
+        <div class="options">
+          ${currentQuestion.options.map((o,i)=>`<div class="option" data-idx="${i}">${o}</div>`).join('')}
+        </div>
+      </div>`;
+
+    // esconder ruleta y mostrar QA
+    wheelZone.style.display = 'none';
+    qaZone.style.display = 'flex';
+
+    // listeners opciones (una vez)
+    qaZone.querySelectorAll('.option').forEach(opt=>{
+      opt.addEventListener('click', onSelectOption);
+    });
+  }
+
+  function onSelectOption(e){
+    if(!currentQuestion) return;
+    const chosen = Number(e.currentTarget.dataset.idx);
+    const correct = chosen === currentQuestion.answer;
+    if(correct){
+      // modal correcto + sumar punto
+      showModal(modalCorrect, ()=>{ // callback after modal hides
+        players[currentPlayer].score++;
+        updatePlayerUI(currentPlayer);
+        // verificar fin de juego (poco probable en acierto pero por seguridad)
+        if(isGameOver()){ showRanking(); return; }
+        nextTurnAndReset();
+      });
+    } else {
+      // modal wrong + restar vida
+      players[currentPlayer].lives = Math.max(0, players[currentPlayer].lives - 1);
+      updatePlayerUI(currentPlayer);
+      const finished = isGameOver();
+      showModal(modalWrong, ()=>{ // después del modal
+        // si se quedó sin vidas, lo marcamos (simplemente lo desactivamos)
+        if(players[currentPlayer].lives<=0){
+          const pc = rightCol.querySelectorAll('.player-card')[currentPlayer];
+          if(pc) pc.style.opacity = '0.45';
+        }
+        if(finished){
+          showRanking();
+          return;
+        }
+        nextTurnAndReset();
+      });
+    }
+    // evitar múltiples clicks
+    qaZone.querySelectorAll('.option').forEach(o=>o.removeEventListener('click', onSelectOption));
+  }
+
+  function updatePlayerUI(idx){
+    const cardEls = rightCol.querySelectorAll('.player-card');
+    const p = players[idx];
+    if(!cardEls[idx]) return;
+    const scoreEl = cardEls[idx].querySelector('.score');
+    const heartsEl = cardEls[idx].querySelector('.hearts');
+    if(scoreEl) scoreEl.textContent = `Puntos: ${p.score}`;
+    if(heartsEl) heartsEl.textContent = '❤'.repeat(p.lives);
+  }
+
+  // mostrar modal con cuenta regresiva; cb se ejecuta al finalizar
+  function showModal(modalEl, cb){
+    modalEl.classList.add('show');
+    const cdEl = modalEl.querySelector('p[id^="countdown"]');
+    if(!cdEl){ modalEl.classList.remove('show'); if(cb) cb(); return; }
+    let countdown = 3;
+    cdEl.textContent = countdown;
+    const interval = setInterval(()=>{
+      countdown--;
+      cdEl.textContent = countdown;
+      if(countdown<=0){
+        clearInterval(interval);
+        modalEl.classList.remove('show');
+        if(cb) cb();
+      }
+    },1000);
+  }
+
+  // después de responder: volver a mostrar la ruleta y pasar turno
+  function nextTurnAndReset(){
+    // pasar al siguiente jugador activo
+    if(players.length>0){
+      let next = (currentPlayer+1)%players.length;
+      // buscar próxima persona con vidas > 0 (opcional)
+      let attempts = 0;
+      while(players[next].lives<=0 && attempts < players.length){
+        next = (next+1)%players.length;
+        attempts++;
+      }
+      setActivePlayer(next);
+    }
+    // chequeo extra: si tras moverse ya hay game over
+    if(isGameOver()){ showRanking(); return; }
+    // reset UI: ocultar QA, mostrar ruleta y habilitar girar
+    qaZone.style.display = 'none';
+    wheelZone.style.display = 'flex';
+    spinning = false;
+    spinBtn.disabled = false;
+  }
+
+  // reinicio simple tras error/no preguntas
+  function resetAfterAnswer(){
+    qaZone.style.display = 'none';
+    wheelZone.style.display = 'flex';
+    spinning = false;
+    spinBtn.disabled = false;
+  }
+
+  // Girar la ruleta (versión fija y segura)
+  spinBtn.addEventListener('click', ()=>{
+    if(spinning || players.length===0) return;
+    spinning = true;
+    spinBtn.disabled = true;
+
+    // siempre 8 vueltas completas hacia adelante; extra aleatorio decide sector final
+    const rotations = 8;
+    const extra = Math.floor(Math.random()*360); // 0..359
+    const step = rotations*360 + extra;
+    currentRotation += step;
+
+    // aplicar transform (forzar reflow para garantizar animación)
+    wheel.style.transition = 'transform 4s cubic-bezier(.2,.9,.2,1)';
+    wheel.getBoundingClientRect();
+    wheel.style.transform = `rotate(${currentRotation}deg)`;
+
+    // al terminar, calcular el sector real desde el ángulo acumulado y mostrar la pregunta
+    wheel.addEventListener('transitionend', function onEnd(ev){
+      if(ev.propertyName !== 'transform') return;
+      const sector = sectorFromDeg(currentRotation);
+      showQuestionForCategory(sector);
+    }, { once:true });
+  });
+  
+  /* Eliminada la duplicación de showRanking / handlers que generaba errores.
+     (La función showRanking y los listeners rankingRestart/rankingBack ya están
+      definidos más arriba en el script — mantener solo una versión.) */
+});
+</script>
+</body>
+</html>
